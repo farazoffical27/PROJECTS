@@ -1,0 +1,156 @@
+    .data
+newline:     .asciiz "\n"
+prompt:      .asciiz "Enter your text (max 200 characters): "
+input_text:  .space  200
+menu:        .asciiz "\nSelect an option:\n1. Convert to UPPERCASE\n2. Convert to lowercase\n3. Encrypt Text\n4. Decrypt Text\n5. Remove Numbers\n6. Exit\nEnter choice: "
+invalid:     .asciiz "Invalid choice. Try again.\n"
+thank_you:   .asciiz "\nThank you for using Text Analyzer!\n"
+output_msg:  .asciiz "\nModified text:\n"
+
+    .text
+    .globl main
+
+main:
+    # print prompt
+    li $v0, 4
+    la $a0, prompt
+    syscall
+
+    # read string (syscall 8)
+    li $v0, 8
+    la $a0, input_text
+    li $a1, 200
+    syscall
+
+    # sanitize: remove trailing newline (syscall 8 stores a newline if user pressed Enter)
+    la $t2, input_text
+sanitize:
+    lb $t3, 0($t2)
+    beq $t3, $zero, sanitize_done
+    li $t4, 10        # newline ASCII
+    beq $t3, $t4, replace_nl
+    addi $t2, $t2, 1
+    j sanitize
+replace_nl:
+    sb $zero, 0($t2)
+sanitize_done:
+
+menu_loop:
+    li $v0, 4
+    la $a0, menu
+    syscall
+
+    li $v0, 5
+    syscall
+    move $t0, $v0
+
+    li $t1, 1
+    beq $t0, $t1, to_upper
+
+    li $t1, 2
+    beq $t0, $t1, to_lower
+
+    li $t1, 3
+    beq $t0, $t1, encrypt
+
+    li $t1, 4
+    beq $t0, $t1, decrypt
+
+    li $t1, 5
+    beq $t0, $t1, remove_numbers
+
+    li $t1, 6
+    beq $t0, $t1, exit_program
+
+    li $v0, 4
+    la $a0, invalid
+    syscall
+    j menu_loop
+
+to_upper:
+    la $t2, input_text
+upper_loop:
+    lb $t3, 0($t2)
+    beq $t3, $zero, display_result
+    blt $t3, 97, skip_upper
+    bgt $t3, 122, skip_upper
+    addi $t3, $t3, -32
+    sb $t3, 0($t2)
+skip_upper:
+    addi $t2, $t2, 1
+    j upper_loop
+
+to_lower:
+    la $t2, input_text
+lower_loop:
+    lb $t3, 0($t2)
+    beq $t3, $zero, display_result
+    blt $t3, 65, skip_lower
+    bgt $t3, 90, skip_lower
+    addi $t3, $t3, 32
+    sb $t3, 0($t2)
+skip_lower:
+    addi $t2, $t2, 1
+    j lower_loop
+
+encrypt:
+    la $t2, input_text
+    li $t4, 5
+encrypt_loop:
+    lb $t3, 0($t2)
+    beq $t3, $zero, display_result
+    addu $t3, $t3, $t4
+    sb $t3, 0($t2)
+    addi $t2, $t2, 1
+    j encrypt_loop
+
+decrypt:
+    la $t2, input_text
+    li $t4, 5
+decrypt_loop:
+    lb $t3, 0($t2)
+    beq $t3, $zero, display_result
+    subu $t3, $t3, $t4
+    sb $t3, 0($t2)
+    addi $t2, $t2, 1
+    j decrypt_loop
+
+remove_numbers:
+    la $t2, input_text      # source reader
+    la $t5, input_text      # destination writer (in-place)
+remove_loop:
+    lb $t3, 0($t2)
+    beq $t3, $zero, end_remove
+    blt $t3, 48, keep_char
+    bgt $t3, 57, keep_char
+    addi $t2, $t2, 1
+    j remove_loop
+
+keep_char:
+    sb $t3, 0($t5)
+    addi $t5, $t5, 1
+    addi $t2, $t2, 1
+    j remove_loop
+
+end_remove:
+    sb $zero, 0($t5)
+    j display_result
+
+display_result:
+    li $v0, 4
+    la $a0, output_msg
+    syscall
+
+    li $v0, 4
+    la $a0, input_text
+    syscall
+
+    j menu_loop
+
+exit_program:
+    li $v0, 4
+    la $a0, thank_you
+    syscall
+
+    li $v0, 10
+    syscall
